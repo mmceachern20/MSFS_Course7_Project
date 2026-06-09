@@ -1,0 +1,86 @@
+@page "/fetchproducts"
+
+// Comment : Usings and injections from copilot prompt
+@using System.Text.Json
+@using Microsoft.Extensions.Logging
+@inject HttpClient Http
+@inject ILogger<FetchProducts> Logger
+
+<h3>Product List</h3>
+
+// Comment : Product list handling modified with copilot prompt
+@if (isLoading)
+{
+    <p><em>Loading...</em></p>
+}
+else if (errorMessage is not null)
+{
+    <p class="text-danger" role="alert">@errorMessage</p>
+}
+else if (products is null || products.Length == 0)
+{
+    <p>No products available.</p>
+}
+else
+{
+    <ul>
+        @foreach (var product in products)
+        {
+            <li>@product.Name - $@product.Price (@(product.Category?.Name ?? "Uncategorized"))</li>
+        }
+    </ul>
+}
+
+@code {
+    private const string ProductsEndpoint = "http://localhost:5075/api/productlist";
+
+    private Product[]? products;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Comment : Error handling from copilot prompt
+        try
+        {
+            products = await Http.GetFromJsonAsync<Product[]>(ProductsEndpoint);
+        }
+        catch (TaskCanceledException ex)
+        {
+            // Thrown when the request exceeds HttpClient.Timeout.
+            errorMessage = "The request timed out. Please try again later.";
+            Logger.LogWarning(ex, "Request to {Endpoint} timed out.", ProductsEndpoint);
+        }
+        catch (HttpRequestException ex)
+        {
+            // Network failures or non-success HTTP status codes.
+            errorMessage = "Unable to load products. Please try again later.";
+            Logger.LogError(ex, "HTTP request to {Endpoint} failed.", ProductsEndpoint);
+        }
+        catch (JsonException ex)
+        {
+            // The response body was not valid JSON for Product[].
+            errorMessage = "Received an invalid response from the server.";
+            Logger.LogError(ex, "Failed to deserialize response from {Endpoint}.", ProductsEndpoint);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    public class Product
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+        public double Price { get; set; }
+        public int Stock { get; set; }
+        public Category? Category { get; set; }
+    }
+
+    public class Category
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+    }
+}
